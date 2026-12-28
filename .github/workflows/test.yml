@@ -21,3 +21,15 @@ jobs:
           if ($n -ne 167) { exit 1 }
       - uses: actions/upload-artifact@v4
         with: {name: sample-report, path: "work/out/物件00*.xlsx"}
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install openpyxl==3.1.5 pillow==11.3.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libreoffice-calc poppler-utils fonts-noto-cjk >/dev/null
+      - run: python make_sample.py work/photos 4 && python photo_report.py work/photos --template work/template.xlsx --out work/out
+      - run: cd work && soffice --headless --convert-to pdf out/物件001.xlsx out/物件004.xlsx && for n in 001 004; do pdftoppm -r 60 -png 物件$n.pdf page$n; done; ls
+      - uses: actions/upload-artifact@v4
+        with: {name: pages, path: "work/page*.png"}
