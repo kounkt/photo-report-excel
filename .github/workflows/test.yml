@@ -1,0 +1,23 @@
+name: test
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    env: {PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install openpyxl==3.1.5 pillow==11.3.0 pytest pyinstaller
+      - run: python -m pytest -q
+      - run: pyinstaller --onefile --name photo_report photo_report.py
+      - run: python make_sample.py work/photos 167
+      - name: 実行ファイルで 2,004枚・167件
+        shell: pwsh
+        run: |
+          ./dist/photo_report.exe work/photos --template work/template.xlsx --out work/out
+          $n = (Get-ChildItem work/out/*.xlsx).Count; "xlsx=$n"
+          "MB=" + [math]::Round((Get-ChildItem work/out/*.xlsx | Measure-Object Length -Sum).Sum/1MB,1)
+          if ($n -ne 167) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: {name: sample-report, path: "work/out/物件00*.xlsx"}
