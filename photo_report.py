@@ -158,16 +158,20 @@ def labels_from_csv(folder: Path) -> Classify:
 
 
 def property_folders(root: Path, out: Path) -> list[Path]:
-    """物件のフォルダを並べる。出力先は除く。写真のフォルダを直接選んだ時は、それを1物件とする。"""
-    if any(p.suffix.lower() in EXTS | OTHER_PHOTOS for p in root.iterdir()):
-        return [root]
-    return sorted(d for d in root.iterdir() if d.is_dir() and d.resolve() != out.resolve())
+    """物件のフォルダを並べる。出力先は除く。物件のフォルダが無ければ、選んだ所を1物件とする。"""
+    subs = sorted(d for d in root.iterdir() if d.is_dir() and d.resolve() != out.resolve())
+    return subs or ([root] if loose_photos(root) else [])
+
+
+def loose_photos(root: Path) -> list[Path]:
+    return sorted(p for p in root.iterdir() if p.suffix.lower() in EXTS | OTHER_PHOTOS)
 
 
 def run(root: Path, template: Path, out: Path) -> tuple[int, int]:
     """作れた報告書の数と、確認する所の数を返す。"""
     folders = property_folders(root, out)
-    notes, made = [], 0
+    made = 0
+    notes = [] if folders == [root] else [["", p.name, "物件のフォルダに入っていない写真", ""] for p in loose_photos(root)]
     for d in folders:
         try:
             notes += make_report(d, template, out / f"{d.name}.xlsx", labels_from_csv(d))

@@ -102,3 +102,12 @@ def test_choosing_photo_folder_directly(work):
     add("a.jpg", "階段")
     assert pr.run(d, tmp / "template.xlsx", d / pr.OUT_NAME)[0] == 1
     assert pr.run(d, tmp / "template.xlsx", d / pr.OUT_NAME)[0] == 1
+
+
+def test_loose_photo_beside_property_folders(work):
+    tmp, d, add = work
+    add("a.jpg", "階段")
+    Image.new("RGB", (40, 30)).save(tmp / "photos" / "loose.jpg")
+    out = tmp / "out"
+    assert pr.run(tmp / "photos", tmp / "template.xlsx", out)[0] == 1
+    assert "loose.jpg,物件のフォルダに入っていない写真" in (out / "確認リスト.csv").read_text("utf-8-sig")
