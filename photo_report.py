@@ -12,7 +12,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable
 
 from openpyxl import load_workbook
 from openpyxl.drawing.image import Image as XlImage
@@ -26,6 +26,8 @@ CATEGORIES = ["共用通路", "階段", "手すり", "ゴミ置き場", "エン�
               "エレベーター", "集合郵便受", "メーター類", "排水口・ドレン", "駐車場・駐輪場", "建物周り他"]
 SHEET_AFTER, SHEET_BOTH = "作業後のみ", "作業前後"
 EXTS = {".jpg", ".jpeg", ".png"}
+OTHER_PHOTOS = {".heic", ".heif", ".webp", ".bmp", ".tif", ".tiff", ".gif"}   # 開けないので一覧に出す
+OUT_NAME = "報告書"
 MIN_CONFIDENCE = 0.7
 
 
@@ -111,6 +113,8 @@ def make_report(folder: Path, template: Path, out: Path, classify: Classify) -> 
     notes: list[list[str]] = []
     best: dict[tuple[str, str], tuple[float, Path]] = {}
     photos = sorted(p for p in folder.iterdir() if p.suffix.lower() in EXTS)
+    notes += [[folder.name, p.name, "対応していない形式の写真", p.suffix]
+              for p in sorted(folder.iterdir()) if p.suffix.lower() in OTHER_PHOTOS]
     for p in photos:
         try:
             with Image.open(p) as im:
@@ -153,18 +157,27 @@ def labels_from_csv(folder: Path) -> Classify:
     return lambda p: table.get(p.name, Label("", "後", 0.0))
 
 
-def run(root: Path, template: Path, out: Path, folders: Iterable[Path] | None = None) -> tuple[int, int]:
-    folders = list(folders or sorted(d for d in root.iterdir() if d.is_dir()))
-    notes = []
+def property_folders(root: Path, out: Path) -> list[Path]:
+    """物件のフォルダを並べる。出力先は除く。写真のフォルダを直接選んだ時は、それを1物件とする。"""
+    if any(p.suffix.lower() in EXTS | OTHER_PHOTOS for p in root.iterdir()):
+        return [root]
+    return sorted(d for d in root.iterdir() if d.is_dir() and d.resolve() != out.resolve())
+
+
+def run(root: Path, template: Path, out: Path) -> tuple[int, int]:
+    """作れた報告書の数と、確認する所の数を返す。"""
+    folders = property_folders(root, out)
+    notes, made = [], 0
     for d in folders:
         try:
             notes += make_report(d, template, out / f"{d.name}.xlsx", labels_from_csv(d))
+            made += 1
         except Exception as e:
             notes.append([d.name, "", "報告書を作れなかった", f"{type(e).__name__}: {e}"])
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "確認リスト.csv", "w", encoding="utf-8-sig", newline="") as f:
         csv.writer(f).writerows([["物件", "写真", "内容", "詳しく"], *notes])
-    return len(folders), len(notes)
+    return made, len(notes)
 
 
 def gui() -> None:
@@ -177,7 +190,7 @@ def gui() -> None:
     def go():
         d = filedialog.askdirectory(title="写真のフォルダを選ぶ")
         if d:
-            n, k = run(Path(d), base / "template.xlsx", Path(d) / "報告書")
+            n, k = run(Path(d), base / "template.xlsx", Path(d) / OUT_NAME)
             messagebox.showinfo("できました", f"報告書 {n}件を作りました。\n確かめる所 {k}件は「確認リスト.csv」にあります。")
     tk.Button(win, text="写真のフォルダを選んで、報告書をつくる", command=go, padx=30, pady=20).pack(padx=30, pady=30)
     win.mainloop()

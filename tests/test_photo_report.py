@@ -79,3 +79,26 @@ def test_originals_untouched_and_one_bad_folder_does_not_stop(work):
     n, k = pr.run(tmp / "photos", tmp / "template.xlsx", tmp / "out")
     assert h() == before and (tmp / "out" / "物件A.xlsx").exists()
     assert "報告書を作れなかった" in (tmp / "out" / "確認リスト.csv").read_text("utf-8-sig")
+
+
+def test_unsupported_format_is_listed(work):
+    tmp, d, add = work
+    add("a.jpg", "階段"); (d / "IMG_1.HEIC").write_bytes(b"x")
+    _, notes = build(tmp, d)
+    assert [d.name, "IMG_1.HEIC", "対応していない形式の写真", ".HEIC"] in notes
+
+
+def test_second_run_same_count_and_failures_not_counted(work):
+    tmp, d, add = work
+    add("a.jpg", "階段")
+    (tmp / "photos" / "物件B").mkdir()
+    out = tmp / "photos" / pr.OUT_NAME
+    first = pr.run(tmp / "photos", tmp / "template.xlsx", out)
+    assert first == pr.run(tmp / "photos", tmp / "template.xlsx", out) and first[0] == 1
+
+
+def test_choosing_photo_folder_directly(work):
+    tmp, d, add = work
+    add("a.jpg", "階段")
+    assert pr.run(d, tmp / "template.xlsx", d / pr.OUT_NAME)[0] == 1
+    assert pr.run(d, tmp / "template.xlsx", d / pr.OUT_NAME)[0] == 1
